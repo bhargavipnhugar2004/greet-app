@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greet App – Test Runner</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 2rem; max-width: 640px; margin: 0 auto; background: #1a1a2e; color: #eee; }
+    h1 { margin-top: 0; }
+    iframe { width: 100%; height: 420px; border: 1px solid #333; border-radius: 8px; margin-bottom: 1rem; }
+    #results { margin-top: 1rem; }
+    .pass { color: #6bcb77; }
+    .fail { color: #ff6b6b; }
+    .test { margin: 0.4rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Greet App – Test Runner</h1>
+  <p>Loads the app in the iframe below and runs verification tests.</p>
+  <iframe id="app-frame" src="../index.html" title="Greet App"></iframe>
+  <div id="results"></div>
+
+  <script>
+    (function () {
+      const iframe = document.getElementById('app-frame');
+      const resultsEl = document.getElementById('results');
+
+      function log(msg, isPass) {
+        const div = document.createElement('div');
+        div.className = 'test ' + (isPass ? 'pass' : 'fail');
+        div.textContent = (isPass ? 'PASS: ' : 'FAIL: ') + msg;
+        resultsEl.appendChild(div);
+      }
+
+      function runTests() {
+        resultsEl.innerHTML = '';
+        const doc = iframe.contentDocument;
+        const win = iframe.contentWindow;
+        if (!doc || !win || !win.GreetApp) {
+          log('App or GreetApp API not ready (ensure index.html loaded)', false);
+          return;
+        }
+
+        const app = win.GreetApp;
+        let passed = 0;
+        let failed = 0;
+
+        // Test 1: Label "Enter Your Name"
+        const label = doc.querySelector('label[for="name-input"]');
+        if (label && label.textContent.trim() === 'Enter Your Name') {
+          log('Label text is "Enter Your Name"', true);
+          passed++;
+        } else {
+          log('Label "Enter Your Name" not found or wrong text. Got: ' + (label ? label.textContent : 'no label'), false);
+          failed++;
+        }
+
+        // Test 2: Input placeholder "Type your name here"
+        const input = doc.getElementById('name-input');
+        const placeholder = input ? (input.getAttribute('placeholder') || '').trim() : '';
+        if (placeholder === 'Type your name here') {
+          log('Input placeholder is "Type your name here"', true);
+          passed++;
+        } else {
+          log('Input placeholder wrong. Expected "Type your name here", got: ' + JSON.stringify(placeholder), false);
+          failed++;
+        }
+
+        // Test 3: Button labeled "Greet"
+        const btn = doc.querySelector('button[type="submit"], #greet-btn');
+        const btnText = btn ? btn.textContent.trim() : '';
+        if (btnText === 'Greet') {
+          log('Button label is "Greet"', true);
+          passed++;
+        } else {
+          log('Button label wrong. Expected "Greet", got: ' + JSON.stringify(btnText), false);
+          failed++;
+        }
+
+        // Test 4: Greeting output – empty initially
+        const output = doc.getElementById('greeting-output');
+        app.setName('');
+        app.clickGreet();
+        const emptyGreeting = app.getGreetingOutput();
+        if (emptyGreeting === 'Hello' || emptyGreeting === 'Hello ') {
+          log('Greet with empty name shows "Hello"', true);
+          passed++;
+        } else {
+          log('Empty name greeting wrong. Got: ' + JSON.stringify(emptyGreeting), false);
+          failed++;
+        }
+
+        // Test 5: Greeting with name
+        app.setName('Bhargavi');
+        app.clickGreet();
+        const withName = app.getGreetingOutput();
+        if (withName === 'Hello Bhargavi') {
+          log('Greet with "Bhargavi" shows "Hello Bhargavi"', true);
+          passed++;
+        } else {
+          log('Greeting with name wrong. Expected "Hello Bhargavi", got: ' + JSON.stringify(withName), false);
+          failed++;
+        }
+
+        // Test 6: Animation layer exists and clears (no overlap)
+        app.clearAnimations();
+        const layer = app.getAnimationLayer();
+        if (layer && layer.children.length === 0) {
+          log('Animation layer exists and clears (no overlap)', true);
+          passed++;
+        } else {
+          log('Animation layer missing or not clear. children.length=' + (layer ? layer.children.length : 'N/A'), false);
+          failed++;
+        }
+
+        // Test 7: Each of 4 animations can run (and clear)
+        let animOk = true;
+        for (let i = 0; i < 4; i++) {
+          app.triggerAnimation(i);
+          if (app.getAnimationLayer().children.length === 0) {
+            animOk = false;
+            break;
+          }
+          app.clearAnimations();
+        }
+        if (animOk) {
+          log('All 4 animations can run and layer clears between them', true);
+          passed++;
+        } else {
+          log('One or more animations did not add elements or clear failed', false);
+          failed++;
+        }
+
+        const total = passed + failed;
+        const summary = document.createElement('p');
+        summary.style.marginTop = '1rem';
+        summary.style.fontWeight = 'bold';
+        summary.textContent = 'Total: ' + passed + ' passed, ' + failed + ' failed (of ' + total + ')';
+        summary.className = failed ? 'fail' : 'pass';
+        resultsEl.appendChild(summary);
+      }
+
+      iframe.addEventListener('load', function () {
+        setTimeout(runTests, 300);
+      });
+    })();
+  </script>
+</body>
+</html>
